@@ -14,6 +14,9 @@ def check(data):
             raise ValueError('请用非空字符串组成列表')
     if not drafts:
         raise ValueError('至少提供一条草稿')
+    closing=data.get('closing',False)
+    if not isinstance(closing,bool):
+        raise ValueError('closing 必须为布尔值')
     old=[clean(s) for s in hist[-10:]]
     pattern=r'^(?:哎哟|哎呦|哟|嚯|啧啧?|嘿嘿?|诶|哈哈+|好家伙)'
     def opener(s):
@@ -46,6 +49,13 @@ def check(data):
                           ('重复呼应开头',r'^(还记得|记不记得|上次你说|你上次说)')]:
             if re.match(pat,s) and any(re.match(pat,x) for x in old[-2:]):
                 flags.append(label)
+        bubbles=[line.strip() for line in d.splitlines() if line.strip()]
+        if len(bubbles)>3:
+            flags.append('分条过多')
+        if sum(line.endswith(('?','？')) for line in bubbles)>1:
+            flags.append('多条追问')
+        if closing and re.search(r'[?？]|(?:吗|么|呢)[。！!~～]*$',d.strip()):
+            flags.append('收尾时可能仍在追问')
         out.append(dict(index=i,flags=flags))
     return out
 
