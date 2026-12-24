@@ -17,6 +17,12 @@ def check(data):
     closing=data.get('closing',False)
     if not isinstance(closing,bool):
         raise ValueError('closing 必须为布尔值')
+    incoming=data.get('incoming','')
+    if not isinstance(incoming,str):
+        raise ValueError('incoming 必须为字符串')
+    source=clean(incoming)
+    def count_lines(msg):
+        return sum(bool(line.strip()) for line in msg.splitlines())
     old=[clean(s) for s in hist[-10:]]
     pattern=r'^(?:哎哟|哎呦|哟|嚯|啧啧?|嘿嘿?|诶|哈哈+|好家伙)'
     def opener(s):
@@ -50,6 +56,23 @@ def check(data):
             if re.match(pat,s) and any(re.match(pat,x) for x in old[-2:]):
                 flags.append(label)
         bubbles=[line.strip() for line in d.splitlines() if line.strip()]
+        # A flag invites review, never a mandatory rewrite.
+        if len(bubbles)>=2 and len(hist)>=2 and all(
+                count_lines(m)==len(bubbles) for m in hist[-2:]):
+            flags.append('连续三轮相同分条数')
+        if source and len(s)>=6:
+            hits=sum(s[j:j+3] in source for j in range(len(s)-2))
+            if hits>=4 and hits/(len(s)-2)>=0.45:
+                flags.append('与对方原话重合较多')
+        if len(re.findall(r'咋样|怎么样|累不累|忙不忙|干嘛呢|在哪儿|吃了没|睡了没|有没有|是不是|要不要',d))>=2:
+            flags.append('可能叠问')
+        if re.search('累|躺|困',incoming) and not re.search(
+                '不聊|不太?想说|想静静|别打扰|晚安|要睡|先忙|想自己待',incoming) and re.search(
+                '不吵你|不打扰|不聊了|先撤了',d):
+            flags.append('核对是否过早收尾')
+        if re.search('一起|一块|咱俩|烧烤不|约不约',incoming) and re.search(
+                r'^(好啊|行啊|可以啊|没问题)|咱就一起|我一定去',d.strip()):
+            flags.append('确认用户是否同意邀约')
         if len(bubbles)>3:
             flags.append('分条过多')
         if sum(line.endswith(('?','？')) for line in bubbles)>1:

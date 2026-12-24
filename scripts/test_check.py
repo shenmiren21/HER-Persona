@@ -23,4 +23,20 @@ assert closing('吃啥呢') == ['收尾时可能仍在追问']
 assert closing('还聊吗？')
 assert not closing('好，晚安')
 assert not flags([],'吃了吗？')
-print('20 checks passed')
+def review(src,draft):
+    return check(dict(history=[],incoming=src,drafts=[draft]))[0]['flags']
+assert '可能叠问' in flags([],'今天咋样 累不累')
+assert not flags([],'今天咋样')
+assert '连续三轮相同分条数' in flags(['甲\n乙','一\n二'],'真好\n羡慕')
+assert not flags(['甲\n乙','一'],'真好\n羡慕')
+assert review('刚到家躺下','那我不吵你了')==['核对是否过早收尾']
+assert not review('累了，晚安','不打扰啦')
+assert not review('困了，薄荷居然发芽了','春天来得有点晚')
+assert '与对方原话重合较多' in review('我家薄荷终于发芽了','你家薄荷终于发芽了啊')
+assert not review('没事','没事')
+assert not flags(['一','二'],'好')
+assert not review('累，不太想说话','那今晚不聊了')
+assert '确认用户是否同意邀约' in review('一起去逛逛吗','行啊，要是在城里咱就一起去')
+assert not review('一起去逛逛吗','几点开始？')
+assert not review('我发你照片看看','好啊')
+print('34 checks passed')
