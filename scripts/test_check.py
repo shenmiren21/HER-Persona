@@ -39,4 +39,28 @@ assert not review('累，不太想说话','那今晚不聊了')
 assert '确认用户是否同意邀约' in review('一起去逛逛吗','行啊，要是在城里咱就一起去')
 assert not review('一起去逛逛吗','几点开始？')
 assert not review('我发你照片看看','好啊')
-print('34 checks passed')
+from materials import select
+def scoped(ids):
+    return check(dict(history=['甲\n乙','丙\n丁'],session='b',history_sessions=ids,
+                      drafts=['戊\n己']))[0]['flags']
+assert not scoped(['a','a'])
+assert not scoped(['a','b'])
+assert scoped(['b','b'])==['连续三轮相同分条数']
+try:
+    scoped(['a'])
+except ValueError:
+    pass
+else:
+    raise AssertionError('mismatched history')
+assert '连续三轮附和' in flags(['是啊','对啊'],'确实如此')
+assert '连续三轮叮嘱' in flags(['早点睡','你先吃'],'记得带伞')
+assert not flags(['是啊','今天下雨'],'确实')
+assert review('就是今天有点烦','你先歇着吧 不用回我')
+assert not review('累了，不太想说话','不用回我')
+item=dict(contact='a',date='2026-06-01',expires='2026-06-02',approved=True,source='user',text='去过海边')
+assert select([item],'a','2026-06-02')==[dict(date=item['date'],text=item['text'])]
+for patch in [dict(approved=False),dict(approved=1),dict(revoked=True),
+              dict(source='simulation'),dict(contact='b'),dict(date='2026-06-03'),
+              dict(expires='2026-05-30'),dict(expires=None),dict(text='')]:
+    assert not select([{**item,**patch}],'a','2026-06-01')
+print('53 checks passed')

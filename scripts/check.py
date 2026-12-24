@@ -5,8 +5,28 @@ from pathlib import Path
 def clean(s):
     return re.sub(r'[\W_]+','',s.lower())
 
-def check(data):
+def current_history(data):
     hist=data['history']
+    if 'session' not in data and 'history_sessions' not in data:
+        return hist
+    sid=data.get('session')
+    ids=data.get('history_sessions')
+    if not isinstance(sid,str) or not sid.strip() or not isinstance(ids,list) or len(ids)!=len(hist):
+        raise ValueError('请同时传入 session 和等长的 history_sessions')
+    start=len(ids)
+    while start and ids[start-1]==sid:
+        start-=1
+    return hist[start:]
+
+def behavior(text):
+    if re.match('^(是啊|对啊|没错|确实|就是啊|可不是|那倒是|我也觉得|说得对)',text):
+        return '附和'
+    if re.match('^(赶紧|快去|早点|你应该|你得|记得|你先|别忘了)',text):
+        return '叮嘱'
+    return None
+
+def check(data):
+    hist=current_history(data)
     drafts=data['drafts']
     words=data.get('words',[])
     for a in (hist,drafts,words):
@@ -36,6 +56,9 @@ def check(data):
     for i,d in enumerate(drafts,1):
         s=clean(d)
         flags=[]
+        mode=behavior(s)
+        if mode and len(old)>=2 and all(behavior(x)==mode for x in old[-2:]):
+            flags.append('连续三轮'+mode)
         if len(s)>=4 and s in old:
             flags.append('整句重复')
         if len(s)>=3 and any(x.startswith(s[:3]) for x in old[-3:]):
@@ -66,9 +89,9 @@ def check(data):
                 flags.append('与对方原话重合较多')
         if len(re.findall(r'咋样|怎么样|累不累|忙不忙|干嘛呢|在哪儿|吃了没|睡了没|有没有|是不是|要不要',d))>=2:
             flags.append('可能叠问')
-        if re.search('累|躺|困',incoming) and not re.search(
+        if not closing and re.search('累|躺|困|烦|心情不',incoming) and not re.search(
                 '不聊|不太?想说|想静静|别打扰|晚安|要睡|先忙|想自己待',incoming) and re.search(
-                '不吵你|不打扰|不聊了|先撤了',d):
+                '不吵你|不打扰|不聊了|先撤了|不用回我|少说话',d):
             flags.append('核对是否过早收尾')
         if re.search('一起|一块|咱俩|烧烤不|约不约',incoming) and re.search(
                 r'^(好啊|行啊|可以啊|没问题)|咱就一起|我一定去',d.strip()):
