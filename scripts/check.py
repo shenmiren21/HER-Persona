@@ -25,6 +25,35 @@ def behavior(text):
         return '叮嘱'
     return None
 
+def normalize(text):
+    # Conservative lexical clues, not a general semantic classifier.
+    for pattern, token in [('下回|下次|以后|往后', '后'), ('准备好|准备|备好|备上|预备|备', '备'),
+                           ('歇一歇|休息|歇着|歇会儿','歇'), ('回来|回家','回')]:
+        text=re.sub(pattern, token, text)
+    return text
+
+
+def repeat_hint(s, old):
+    if len(s)<7:
+        return False
+    u=normalize(s)
+    a=set(zip(u,u[1:]))
+    for t in old[-3:]:
+        if t==s or len(t)<7:
+            continue
+        v=normalize(t)
+        b=set(zip(v,v[1:]))
+        # Preserve direction changes and avoid interpreting a negation as agreement.
+        if bool(re.search('不|没|取消',u)) != bool(re.search('不|没|取消',v)):
+            continue
+        hits=len(a & b)
+        if hits>=4 and hits/min(len(a),len(b))>=0.55:
+            return True
+        if len(a & b)>=2 and len(set(u)&set(v))>=6 and len(set(u)&set(v))/min(len(set(u)),len(set(v)))>=0.5:
+            return True
+    return False
+
+
 def check(data):
     hist=current_history(data)
     drafts=data['drafts']
@@ -56,6 +85,14 @@ def check(data):
     for i,d in enumerate(drafts,1):
         s=clean(d)
         flags=[]
+        if repeat_hint(s,old):
+            flags.append('可能换词复述己方旧意')
+        if re.match(r'^中(?:$|[，。！,\s]|那|啊|吧)',d) and any(
+                re.match(r'^中(?:$|[，。！,\s]|那|啊|吧)',m) for m in hist[-4:]):
+            flags.append('方言确认词连续使用')
+        if incoming and not closing and not re.search('怎么办|怎么做|帮我|建议|咋办|不想说|晚安',incoming):
+            if re.search('那你就|那你先|别硬撑|别跟.{0,4}较劲|记得跟我说|困了就|你去躺',s):
+                flags.append('核对是否需要安排或劝解')
         mode=behavior(s)
         if mode and len(old)>=2 and all(behavior(x)==mode for x in old[-2:]):
             flags.append('连续三轮'+mode)

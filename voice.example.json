@@ -1,0 +1,5 @@
+{"contact":"A","rows":[
+  {"contact":"A","source":"user","approved":true,"sent":true,"text":"好嘞\n我看看"},
+  {"contact":"A","source":"user","approved":true,"sent":true,"text":"哈哈 你说哪场？"},
+  {"contact":"A","source":"simulation","approved":false,"sent":false,"text":"示例不计入"}
+]}
